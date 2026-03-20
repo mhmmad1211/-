@@ -1,0 +1,175 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: customers
+    // Document ID: customerId
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - phone: string (optional, 0-20 chars)
+    //   - type: string (required, 'yemeni' or 'saudi')
+    //   - balance: number (required)
+    //   - address: string (optional, 0-200 chars)
+    //   - createdAt: timestamp (optional)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: suppliers
+    // Document ID: supplierId
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - phone: string (optional, 0-20 chars)
+    //   - balance: number (required)
+    //   - createdAt: timestamp (optional)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: transactions
+    // Document ID: transactionId
+    // Fields:
+    //   - date: timestamp (required)
+    //   - type: string (required, 'sale', 'payment_in', 'purchase', 'payment_out')
+    //   - amount: number (required, positive)
+    //   - relatedId: string (required, ID of customer/supplier)
+    //   - relatedType: string (required, 'customer' or 'supplier')
+    //   - notes: string (optional, 0-500 chars)
+    //   - createdBy: string (required, UID)
+    //
+    // Collection: products
+    // Document ID: productId
+    // Fields:
+    //   - name: string (required, 1-100 chars)
+    //   - category: string (optional, 0-50 chars)
+    //   - stock: number (required, can be negative for backorders)
+    //   - price: number (required, positive)
+    //   - cost: number (optional, positive)
+    //
+    // Collection: settings
+    // Document ID: reports
+    // Fields:
+    //   - enabled: bool (required)
+    //   - frequency: string (required, 'daily' or 'weekly')
+    //   - email: string (required, valid email)
+    //   - includeSales: bool (optional)
+    //   - includePurchases: bool (optional)
+    //   - includePayments: bool (optional)
+    //   - includeInventory: bool (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (request.auth.token.email == "mmrrss2090@gmail.com" && request.auth.token.email_verified == true);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidCustomer(data) {
+      return hasRequiredFields(['name', 'type', 'balance']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.type in ['yemeni', 'saudi'] &&
+             data.balance is number &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 200));
+    }
+
+    function isValidSupplier(data) {
+      return hasRequiredFields(['name', 'balance']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.balance is number &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 20));
+    }
+
+    function isValidTransaction(data) {
+      return hasRequiredFields(['date', 'type', 'amount', 'relatedId', 'relatedType', 'createdBy']) &&
+             data.date is timestamp &&
+             data.type in ['sale', 'payment_in', 'purchase', 'payment_out'] &&
+             data.amount is number && data.amount > 0 &&
+             data.relatedId is string &&
+             data.relatedType in ['customer', 'supplier'] &&
+             data.createdBy == request.auth.uid &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidProduct(data) {
+      return hasRequiredFields(['name', 'stock', 'price']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.stock is number &&
+             data.price is number && data.price >= 0 &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 50)) &&
+             (!('cost' in data) || (data.cost is number && data.cost >= 0));
+    }
+
+    function isValidSettings(data) {
+      return hasRequiredFields(['enabled', 'frequency', 'email']) &&
+             data.enabled is bool &&
+             data.frequency in ['daily', 'weekly'] &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$") &&
+             (!('includeSales' in data) || data.includeSales is bool) &&
+             (!('includePurchases' in data) || data.includePurchases is bool) &&
+             (!('includePayments' in data) || data.includePayments is bool) &&
+             (!('includeInventory' in data) || data.includeInventory is bool);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /customers/{customerId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidCustomer(request.resource.data);
+      allow update: if isAuthenticated() && isValidCustomer(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSupplier(request.resource.data);
+      allow update: if isAuthenticated() && isValidSupplier(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data);
+      allow update: if isAuthenticated() && isValidTransaction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidProduct(request.resource.data);
+      allow update: if isAuthenticated() && isValidProduct(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidSettings(request.resource.data);
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

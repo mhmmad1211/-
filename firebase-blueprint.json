@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "A customer of the clothing factory",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Customer's full name" },
+        "phone": { "type": "string", "description": "Customer's phone number" },
+        "type": { "type": "string", "enum": ["yemeni", "saudi"], "description": "Customer nationality/type" },
+        "balance": { "type": "number", "description": "Current balance (positive for debt, negative for credit)" },
+        "address": { "type": "string", "description": "Customer's address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["name", "type", "balance"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "A supplier of raw materials or goods",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Supplier's full name" },
+        "phone": { "type": "string", "description": "Supplier's phone number" },
+        "balance": { "type": "number", "description": "Current balance with the supplier" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["name", "balance"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial transaction (sale, payment, purchase)",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date-time", "description": "Transaction date" },
+        "type": { "type": "string", "enum": ["sale", "payment_in", "purchase", "payment_out"], "description": "Type of transaction" },
+        "amount": { "type": "number", "description": "Transaction amount" },
+        "relatedId": { "type": "string", "description": "ID of the related customer or supplier" },
+        "relatedType": { "type": "string", "enum": ["customer", "supplier"], "description": "Type of the related entity" },
+        "notes": { "type": "string", "description": "Additional notes" },
+        "createdBy": { "type": "string", "description": "UID of the user who created the transaction" }
+      },
+      "required": ["date", "type", "amount", "relatedId", "relatedType"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A clothing item in the factory",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Product name" },
+        "category": { "type": "string", "description": "Product category" },
+        "stock": { "type": "number", "description": "Current stock quantity" },
+        "price": { "type": "number", "description": "Wholesale price" },
+        "cost": { "type": "number", "description": "Production cost" }
+      },
+      "required": ["name", "stock", "price"]
+    },
+    "ReportSettings": {
+      "title": "ReportSettings",
+      "description": "Configuration for automatic report generation and email delivery",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Whether automatic reports are enabled" },
+        "frequency": { "type": "string", "enum": ["daily", "weekly"], "description": "Frequency of report delivery" },
+        "email": { "type": "string", "format": "email", "description": "Recipient email address" },
+        "includeSales": { "type": "boolean", "description": "Include sales report" },
+        "includePurchases": { "type": "boolean", "description": "Include purchases report" },
+        "includePayments": { "type": "boolean", "description": "Include payments report" },
+        "includeInventory": { "type": "boolean", "description": "Include inventory report" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["enabled", "frequency", "email"]
+    }
+  },
+  "firestore": {
+    "/customers/{customerId}": {
+      "schema": "Customer",
+      "description": "Collection of customers"
+    },
+    "/suppliers/{supplierId}": {
+      "schema": "Supplier",
+      "description": "Collection of suppliers"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Collection of all financial transactions"
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of products/inventory"
+    },
+    "/settings/reports": {
+      "schema": "ReportSettings",
+      "description": "Configuration for automated reporting"
+    }
+  }
+}
